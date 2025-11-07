@@ -46,7 +46,19 @@ async def _save_images(attachments: list[Attachment]):
     #    - with open(filename, 'wb') as f:
     #    - f.write(image_data)
     #  7. Print confirmation: print(f"Image saved: {filename}")
-    raise NotImplementedError
+    async with DialBucketClient(
+            api_key=API_KEY,
+            base_url=DIAL_URL
+    ) as bucket_client:
+        for attachment in attachments:
+            if attachment.type and attachment.type == 'image/png':
+                image_data = await bucket_client.get_file(attachment.url)
+                filename = f"{datetime.now()}.png"
+
+                with open(filename, 'wb') as f:
+                    f.write(image_data)
+
+                print(f"Image saved: {filename}")
 
 
 def start() -> None:
@@ -69,7 +81,26 @@ def start() -> None:
     #    - custom_fields={"size": Size.square, "style": Style.vivid, "quality": Quality.hd}
     #    - Documentation: See `custom_fields`. https://dialx.ai/dial_api#operation/sendChatCompletionRequest
     #  6. Optional: Test it with the 'imagegeneration@005' (Google image generation model)
-    raise NotImplementedError
+    dalle_client = DialModelClient(
+        endpoint=DIAL_CHAT_COMPLETIONS_ENDPOINT,
+        deployment_name='dall-e-3', #removed in https://github.com/epam/ai-dial-chat/commit/0c9d19cd9361d47d93d51cb54857eea5a6c3775f <-- what do we use instead???
+        api_key=API_KEY,
+    )
+
+    user_input = 'Sunny day on Bali'
+
+    ai_message = dalle_client.get_completion(
+        messages=[Message(role=Role.USER, content=user_input)],
+        custom_fields={
+            "size": Size.square,
+            "style": Style.vivid,
+            "quality": Quality.hd,
+        }
+    )
+
+    if custom_content := ai_message.custom_content:
+        if attachments := custom_content.attachments:
+            asyncio.run(_save_images(attachments))
 
 
 start()
